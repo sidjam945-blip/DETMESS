@@ -1,0 +1,490 @@
+
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DET MESS Attendance — Full</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#4f8cff;--bg:#f7fafe;--card:#fff;--border:#ececec;--input:#f2f6fa;--danger:#d72f0f;--success:#3aa655}
+*{box-sizing:border-box;font-family:'Inter',Arial,sans-serif}
+body{margin:0;background:var(--bg);color:#222}
+.container{max-width:720px;margin:18px auto;padding:14px}
+.header{background:var(--primary);color:#fff;padding:12px;border-radius:10px 10px 6px 6px;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:18px;margin:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0}
+.card{background:var(--card);padding:12px;border-radius:10px;margin-top:12px;border:1px solid #f0f4ff}
+.btn{background:var(--primary);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+.btn.secondary{background:#fff;color:var(--primary);border:1px solid var(--primary)}
+.small{padding:6px 8px;font-size:0.95rem}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.input,select{padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--input)}
+.table{width:100%;border-collapse:collapse;margin-top:8px}
+.table th{background:var(--primary);color:#fff;padding:8px;text-align:left}
+.table td{padding:8px;border-bottom:1px solid #eee}
+.center{text-align:center}
+.note{font-size:0.95rem;color:#555}
+.footer{margin-top:12px;font-size:0.9rem;color:#444;text-align:center}
+.manager-badge{background:#fff;color:var(--primary);padding:6px 10px;border-radius:20px;border:1px solid var(--primary);font-weight:600}
+.hidden{display:none}
+.bad{color:var(--danger)}.good{color:var(--success)}
+@media(max-width:600px){.header h1{font-size:16px}.container{padding:10px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>DET MESS — Self Attendance</h1>
+    <div><span id="currentMonthMgr" class="manager-badge">Manager: -</span></div>
+  </div>
+
+  <!-- Login / role select -->
+  <div id="roleCard" class="card">
+    <div class="row">
+      <button id="openManager" class="btn small">Manager Login</button>
+      <button id="openMember" class="btn small secondary">Member / Self Attendance</button>
+      <button id="openView" class="btn small secondary">View Attendance</button>
+    </div>
+    <div class="note mt">Manager code: <b>9999</b>. (You can change later in manager panel)</div>
+  </div>
+
+  <!-- Manager Modal / Panel -->
+  <div id="managerPanel" class="card hidden">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><strong>Manager Panel</strong></div>
+      <div><button id="mgrClose" class="btn small secondary">Close</button></div>
+    </div>
+
+    <!-- Auth -->
+    <div id="mgrAuth" class="card" style="margin-top:10px">
+      <div class="row"><input id="mgrCode" class="input" placeholder="Enter manager code" /></div>
+      <div style="margin-top:8px"><button id="mgrLoginBtn" class="btn">Login as Manager</button></div>
+      <div id="mgrAuthMsg" class="note bad"></div>
+    </div>
+
+    <!-- Manager Controls (shown after login) -->
+    <div id="mgrArea" class="hidden">
+      <div class="row" style="margin-top:8px">
+        <label>Set Manager for Month: </label>
+        <input type="month" id="mgrMonth" class="input"/>
+        <input id="mgrNameInput" class="input" placeholder="Manager Name (e.g. Sid)"/>
+        <button id="setMgrBtn" class="btn small">Set Manager</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="exportToday" class="btn small">Export Today's CSV</button>
+        <button id="exportDate" class="btn small">Export Selected Date CSV</button>
+        <button id="resetAll" class="btn small" style="background:#d9534f">Reset All Data</button>
+      </div>
+
+      <hr/>
+
+      <div><strong>Members (Add / Remove)</strong></div>
+      <div class="row" style="margin-top:8px">
+        <input id="newMemberName" class="input" placeholder="Full name"/>
+        <button id="addMemberBtn" class="btn small">Add Member (auto ID)</button>
+      </div>
+      <div id="membersListArea" style="margin-top:8px"></div>
+
+      <hr/>
+
+      <div><strong>QR Attendance</strong></div>
+      <div class="note">Scan QR who has code format: <code>101 - Name</code></div>
+      <div class="row" style="margin-top:8px">
+        <button id="startScan" class="btn small">Start Scanner</button>
+        <button id="stopScan" class="btn small secondary">Stop Scanner</button>
+      </div>
+      <div id="reader" class="card hidden" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- Member panel -->
+  <div id="memberPanelCard" class="card hidden">
+    <div class="row">
+      <div><strong>Self Attendance / Apply Leave</strong></div>
+      <div class="note">Leave application is only for tomorrow and before 4:00 PM.</div>
+    </div>
+    <div style="margin-top:8px">
+      <label>Choose your name:</label>
+      <select id="selfMemberSelect" class="input"></select>
+      <div style="margin-top:8px" class="row">
+        <button id="applyLeaveBtn" class="btn small">Apply Leave for Tomorrow</button>
+        <button id="markPresentBtn" class="btn small secondary">Mark Present Now</button>
+      </div>
+      <div id="selfMsg" class="note"></div>
+    </div>
+    <hr/>
+    <div>
+      <strong>Today's Attendance</strong>
+      <table class="table" id="todayTable">
+        <thead><tr><th>Name</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- View Attendance -->
+  <div id="viewCard" class="card hidden">
+    <div class="row">
+      <label>Select Date:</label>
+      <input type="date" id="viewDate" class="input"/>
+      <button id="loadView" class="btn small">Load</button>
+      <div id="viewCount" class="note"></div>
+    </div>
+    <div style="margin-top:8px">
+      <table class="table" id="viewTable"><thead><tr><th>Name</th><th>Status</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="footer">Built for DET — Offline-first (LocalStorage). I will add server sync if you want later.</div>
+</div>
+
+<!-- html5-qrcode CDN -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+<script>
+// Full-featured client-side attendance app
+const KEY_MEMBERS = "det_members_v2";
+const KEY_ATT_PREFIX = "det_att_"; // per date key
+const KEY_MGRS = "det_mgrs_v2"; // store managers per month YYYY-MM
+
+// Seed 105 members (IDs 101..205) if not present
+function seedMembers() {
+  if(localStorage.getItem(KEY_MEMBERS)) return;
+  const arr = [];
+  for(let i=101;i<=205;i++){
+    arr.push({id: String(i), name: `Member ${i}`});
+  }
+  localStorage.setItem(KEY_MEMBERS, JSON.stringify(arr));
+}
+seedMembers();
+
+function getMembers(){ return JSON.parse(localStorage.getItem(KEY_MEMBERS) || "[]"); }
+function setMembers(arr){ localStorage.setItem(KEY_MEMBERS, JSON.stringify(arr)); }
+function nextId(){
+  const m = getMembers();
+  if(!m.length) return 101;
+  return String(Math.max(...m.map(x=>parseInt(x.id)))+1);
+}
+
+function attendanceKey(date){ return KEY_ATT_PREFIX + date; }
+function getAttendance(date){ return JSON.parse(localStorage.getItem(attendanceKey(date)) || "{}"); }
+function setAttendance(date,obj){ localStorage.setItem(attendanceKey(date), JSON.stringify(obj)); }
+
+function getManagers(){ return JSON.parse(localStorage.getItem(KEY_MGRS) || "{}"); }
+function setManagers(obj){ localStorage.setItem(KEY_MGRS, JSON.stringify(obj)); }
+function currentMonthKey(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; }
+
+// UI elements
+const openManager = document.getElementById('openManager');
+const openMember = document.getElementById('openMember');
+const openView = document.getElementById('openView');
+const managerPanel = document.getElementById('managerPanel');
+const mgrAuth = document.getElementById('mgrAuth');
+const mgrArea = document.getElementById('mgrArea');
+const mgrLoginBtn = document.getElementById('mgrLoginBtn');
+const mgrCode = document.getElementById('mgrCode');
+const mgrAuthMsg = document.getElementById('mgrAuthMsg');
+const mgrClose = document.getElementById('mgrClose');
+const mgrMonth = document.getElementById('mgrMonth');
+const mgrNameInput = document.getElementById('mgrNameInput');
+const setMgrBtn = document.getElementById('setMgrBtn');
+const currentMonthMgr = document.getElementById('currentMonthMgr');
+const exportToday = document.getElementById('exportToday');
+const exportDate = document.getElementById('exportDate');
+const resetAll = document.getElementById('resetAll');
+const newMemberName = document.getElementById('newMemberName');
+const addMemberBtn = document.getElementById('addMemberBtn');
+const membersListArea = document.getElementById('membersListArea');
+const startScan = document.getElementById('startScan');
+const stopScan = document.getElementById('stopScan');
+const reader = document.getElementById('reader');
+
+const memberPanelCard = document.getElementById('memberPanelCard');
+const selfMemberSelect = document.getElementById('selfMemberSelect');
+const applyLeaveBtn = document.getElementById('applyLeaveBtn');
+const markPresentBtn = document.getElementById('markPresentBtn');
+const selfMsg = document.getElementById('selfMsg');
+const todayTable = document.getElementById('todayTable').querySelector('tbody');
+
+const viewCard = document.getElementById('viewCard');
+const viewDate = document.getElementById('viewDate');
+const loadView = document.getElementById('loadView');
+const viewTable = document.getElementById('viewTable').querySelector('tbody');
+const viewCount = document.getElementById('viewCount');
+
+const memberView = document.getElementById('memberView');
+const viewMemberDropdown = document.getElementById('viewMemberDropdown');
+const memberEnterBtn = document.getElementById('memberEnterBtn');
+
+// scanner
+let html5QrcodeScanner = null;
+
+// helpers
+function todayISO(d=new Date()){ return d.toISOString().slice(0,10); }
+function tomorrowISO(){ let d=new Date(); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); }
+function nowHour(){ return new Date().getHours(); }
+
+function renderCurrentManagerBadge(){
+  const mgrs = getManagers();
+  const key = currentMonthKey();
+  const name = mgrs[key] || "-";
+  currentMonthMgr.textContent = "Manager: " + name;
+}
+renderCurrentManagerBadge();
+
+// role buttons
+openManager.onclick = ()=>{ managerPanel.classList.remove('hidden'); memberPanelCard.classList.add('hidden'); viewCard.classList.add('hidden'); }
+mgrClose.onclick = ()=>{ managerPanel.classList.add('hidden'); mgrAuthMsg.textContent=""; mgrAuth.classList.remove('hidden'); mgrArea.classList.add('hidden'); }
+
+openMember.onclick = ()=>{ memberPanelCard.classList.remove('hidden'); managerPanel.classList.add('hidden'); viewCard.classList.add('hidden'); populateSelfSelect(); renderTodayTable(); }
+openView.onclick = ()=>{ viewCard.classList.remove('hidden'); managerPanel.classList.add('hidden'); memberPanelCard.classList.add('hidden'); viewDate.value = todayISO(); renderViewTable(todayISO()); }
+
+// Manager auth
+const MANAGER_CODE = "9999";
+mgrLoginBtn.onclick = ()=>{
+  const val = mgrCode.value.trim();
+  if(val === MANAGER_CODE){
+    mgrAuthMsg.textContent = "";
+    mgrAuth.classList.add('hidden');
+    mgrArea.classList.remove('hidden');
+    // init mgr month input default
+    mgrMonth.value = currentMonthKey().slice(0,7);
+    renderMembersListArea();
+  } else {
+    mgrAuthMsg.textContent = "Wrong manager code";
+  }
+};
+
+// set manager for month (YYYY-MM)
+setMgrBtn.onclick = ()=>{
+  const mon = mgrMonth.value; // like 2025-11
+  const name = mgrNameInput.value.trim();
+  if(!mon || !name) return alert("Select month and manager name");
+  // convert YYYY-MM to YYYY-MM with leading zeros handled by input
+  const key = mon;
+  const obj = getManagers(); obj[key] = name; setManagers(obj);
+  renderCurrentManagerBadge();
+  alert("Manager set for " + key);
+};
+
+// Export today's CSV
+exportToday.onclick = ()=>{
+  const date = todayISO();
+  exportCSVForDate(date);
+};
+exportDate.onclick = ()=>{
+  const date = prompt("Enter date (YYYY-MM-DD) to export", todayISO());
+  if(date) exportCSVForDate(date);
+};
+
+resetAll.onclick = ()=>{
+  if(!confirm("Reset all attendance, members and managers?")) return;
+  localStorage.removeItem(KEY_MEMBERS);
+  // remove all det_att_ keys
+  Object.keys(localStorage).forEach(k=>{ if(k.startsWith(KEY_ATT_PREFIX)) localStorage.removeItem(k); });
+  localStorage.removeItem(KEY_MGRS);
+  seedMembers();
+  alert("Reset done");
+  renderCurrentManagerBadge();
+  renderMembersListArea();
+  populateSelfSelect();
+  renderTodayTable();
+};
+
+// Members list area (manager)
+function renderMembersListArea(){
+  const members = getMembers();
+  let html = '<table class="table"><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody>';
+  members.forEach(m=>{
+    html += `<tr><td>${m.id}</td><td>${m.name}</td><td><button class="btn small" data-id="${m.id}" data-action="del">Delete</button></td></tr>`;
+  });
+  html += '</tbody></table>';
+  membersListArea.innerHTML = html;
+  // attach handlers
+  membersListArea.querySelectorAll('button[data-action="del"]').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.id;
+      if(!confirm("Delete member id "+id+"?")) return;
+      let arr = getMembers();
+      arr = arr.filter(x=> x.id !== id);
+      setMembers(arr);
+      renderMembersListArea();
+      populateSelfSelect();
+      renderTodayTable();
+    };
+  });
+}
+
+addMemberBtn.onclick = ()=>{
+  const name = newMemberName.value.trim();
+  if(!name) return alert("Enter name");
+  const id = nextId();
+  const arr = getMembers();
+  arr.push({id,name});
+  setMembers(arr);
+  newMemberName.value = "";
+  renderMembersListArea();
+  populateSelfSelect();
+  alert("Member added with ID " + id);
+};
+
+// populate self / member selects
+function populateSelfSelect(){
+  const arr = getMembers();
+  selfMemberSelect.innerHTML = arr.map(m=> `<option value="${m.id}">${m.id} - ${m.name}</option>`).join('');
+  viewMemberDropdown && (viewMemberDropdown.innerHTML = arr.map(m=> `<option value="${m.id}">${m.id} - ${m.name}</option>`).join(''));
+}
+
+function renderTodayTable(){
+  const date = todayISO();
+  const att = getAttendance(date);
+  const members = getMembers();
+  todayTable.innerHTML = "";
+  members.forEach(m=>{
+    const key = `${m.id} - ${m.name}`;
+    const status = att[key] || "Present"; // default present
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${key}</td><td>${status}</td>`;
+    todayTable.appendChild(tr);
+  });
+}
+
+// leave application
+applyLeaveBtn.onclick = ()=>{
+  const hour = nowHour();
+  if(hour >= 16) { selfMsg.textContent = "4:00 PM के बाद कल के लिए आवेदन नहीं किया जा सकता।"; selfMsg.className='note bad'; return; }
+  const memberId = selfMemberSelect.value;
+  if(!memberId) return alert("Select member");
+  const members = getMembers();
+  const m = members.find(x=> x.id === memberId);
+  const tDate = tomorrowISO();
+  const att = getAttendance(tDate);
+  att[`${m.id} - ${m.name}`] = "Leave";
+  setAttendance(tDate, att);
+  selfMsg.textContent = "छुट्टी के लिए आवेदन हो गया है।"; selfMsg.className='note good';
+};
+
+// mark present now (for self)
+markPresentBtn.onclick = ()=>{
+  const id = selfMemberSelect.value;
+  if(!id) return alert("Select member");
+  const members = getMembers();
+  const m = members.find(x=> x.id===id);
+  const date = todayISO();
+  const att = getAttendance(date);
+  att[`${m.id} - ${m.name}`] = "Present";
+  setAttendance(date, att);
+  renderTodayTable();
+  selfMsg.textContent = "Present marked."; selfMsg.className='note good';
+};
+
+// view attendance
+function renderViewTable(date){
+  const att = getAttendance(date);
+  const members = getMembers();
+  viewTable.innerHTML = "";
+  let present=0, absent=0, leave=0;
+  members.forEach(m=>{
+    const key = `${m.id} - ${m.name}`;
+    const status = att[key] || "Present";
+    if(status==="Present") present++; else if(status==="Leave") leave++; else absent++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${key}</td><td>${status}</td>`;
+    viewTable.appendChild(tr);
+  });
+  viewCount.textContent = `Present: ${present} | Absent: ${absent} | Leave: ${leave}`;
+}
+loadView.onclick = ()=>{
+  const d = viewDate.value || todayISO();
+  renderViewTable(d);
+};
+
+// export CSV helper
+function exportCSVForDate(date){
+  const att = getAttendance(date);
+  const members = getMembers();
+  let csv = 'ID - Name,Status,Date\n';
+  members.forEach(m=>{
+    const key = `${m.id} - ${m.name}`;
+    const st = att[key] || "Present";
+    csv += `"${key}","${st}","${date}"\n`;
+  });
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `attendance_${date}.csv`;
+  a.click();
+}
+
+// QR scanner functions
+startScan.onclick = ()=>{ startScanner(); }
+stopScan.onclick = ()=>{ stopScanner(); }
+
+function startScanner(){
+  if(html5QrcodeScanner) return;
+  reader.classList.remove('hidden');
+  html5QrcodeScanner = new Html5Qrcode("reader");
+  Html5Qrcode.getCameras().then(cameras=>{
+    if(cameras && cameras.length){
+      const cameraId = cameras[0].id;
+      html5QrcodeScanner.start(cameraId, {fps:10, qrbox:250},
+        qrMessage=>{ onScanned(qrMessage); },
+        err=>{ /* ignore decode errors */ }
+      ).catch(e=>{ alert("Camera start error: "+e); });
+    } else alert("Camera not found");
+  }).catch(e=>{ alert("Camera error: "+e); });
+}
+
+function stopScanner(){
+  if(!html5QrcodeScanner) return;
+  html5QrcodeScanner.stop().then(()=>{ html5QrcodeScanner.clear(); html5QrcodeScanner=null; reader.classList.add('hidden'); }).catch(()=>{ html5QrcodeScanner=null; reader.classList.add('hidden'); });
+}
+
+function onScanned(text){
+  // expect format "101 - Name"
+  const normalized = text.replace(/\s*-\s*/g," - ").trim();
+  const date = todayISO();
+  const att = getAttendance(date);
+  // mark present for scanned key
+  att[normalized] = "Present";
+  setAttendance(date, att);
+  renderTodayTable();
+  alert("Marked Present: "+normalized);
+  stopScanner();
+}
+
+// initial rendering utilities
+function renderMembersListArea(){ renderMembersListArea(); } // placeholder to avoid linter
+function renderMembersListArea(){ // define once
+  const members = getMembers();
+  let html = '<table class="table"><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody>';
+  members.forEach(m=>{
+    html += `<tr><td>${m.id}</td><td>${m.name}</td><td><button class="btn small delBtn" data-id="${m.id}">Delete</button></td></tr>`;
+  });
+  html += '</tbody></table>';
+  membersListArea.innerHTML = html;
+  membersListArea.querySelectorAll('.delBtn').forEach(b=>b.onclick = ()=>{
+    const id = b.dataset.id;
+    if(!confirm("Delete "+id+"?")) return;
+    const arr = getMembers().filter(x=> x.id!==id);
+    setMembers(arr);
+    renderMembersListArea();
+    populateSelfSelect();
+    renderTodayTable();
+  });
+}
+
+// ensure default date fields and initial UI
+document.addEventListener('DOMContentLoaded', ()=>{
+  // init default members display
+  renderMembersListArea();
+  populateSelfSelect();
+  renderTodayTable();
+  renderCurrentManagerBadge();
+});
+
+// expose some functions to console for debugging
+window._det = { getMembers, getAttendance, setAttendance, setMembers, exportCSVForDate };
+</script>
+</body>
+</html>
